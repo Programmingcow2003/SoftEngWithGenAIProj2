@@ -1,0 +1,1146 @@
+original_code,original_documentation,new_code,new_documentation
+"def count_frames(filename):
+     
+    
+    assert isinstance(filename, str), ""Video path must be a string""
+
+    cmd = [im_ffm.get_ffmpeg_exe(), ""-i"", filename, ""-map"", ""0:v:0"", ""-f"", ""null"", ""-""]
+    logger.debug(""FFMPEG Command: '%s'"", "" "".join(cmd))
+    process = subprocess.Popen(cmd,
+                               stderr=subprocess.STDOUT,
+                               stdout=subprocess.PIPE,
+                               universal_newlines=True)
+    pbar = None
+    duration = None
+    init_tqdm = False
+    update = 0
+    frames = 0
+    while True:
+        output = process.stdout.readline().strip()
+        if output == """" and process.poll() is not None:
+            break
+
+        if output.startswith(""Duration:""):
+            logger.debug(""Duration line: %s"", output)
+            idx = output.find(""Duration:"") + len(""Duration:"")
+            duration = int(convert_to_secs(*output[idx:].split("","", 1)[0].strip().split("":"")))
+            logger.debug(""duration: %s"", duration)
+        if output.startswith(""frame=""):
+            logger.debug(""frame line: %s"", output)
+            if not init_tqdm:
+                logger.debug(""Initializing tqdm"")
+                pbar = tqdm(desc=""Counting Video Frames"", total=duration, unit=""secs"")
+                init_tqdm = True
+            time_idx = output.find(""time="") + len(""time="")
+            frame_idx = output.find(""frame="") + len(""frame="")
+            frames = int(output[frame_idx:].strip().split("" "")[0].strip())
+            vid_time = int(convert_to_secs(*output[time_idx:].split("" "")[0].strip().split("":"")))
+            logger.debug(""frames: %s, vid_time: %s"", frames, vid_time)
+            prev_update = update
+            update = vid_time
+            pbar.update(update - prev_update)
+    if pbar is not None:
+        pbar.close()
+    return_code = process.poll()
+    logger.debug(""Return code: %s, frames: %s"", return_code, frames)
+    return frames","Count the number of frames in a video file
+
+    Unfortunately there is no guaranteed accurate way to get a count of video frames
+    without iterating through the video.
+
+    This counts the frames, displaying a progress bar to keep the user abreast of progress
+
+    Parameters
+    ----------
+    filename: str
+        Full path to the video to return the frame count from.
+
+    Returns
+    -------
+    int: The number of frames in the given video file.","def count_frames(filename, fast=False):
+     
+    
+    assert isinstance(filename, str), ""Video path must be a string""
+
+    cmd = [im_ffm.get_ffmpeg_exe(), ""-i"", filename, ""-map"", ""0:v:0""]
+    if fast:
+        cmd.extend([""-c"", ""copy""])
+    cmd.extend([""-f"", ""null"", ""-""])
+
+    logger.debug(""FFMPEG Command: '%s'"", "" "".join(cmd))
+    process = subprocess.Popen(cmd,
+                               stderr=subprocess.STDOUT,
+                               stdout=subprocess.PIPE,
+                               universal_newlines=True)
+    pbar = None
+    duration = None
+    init_tqdm = False
+    update = 0
+    frames = 0
+    while True:
+        output = process.stdout.readline().strip()
+        if output == """" and process.poll() is not None:
+            break
+
+        if output.startswith(""Duration:""):
+            logger.debug(""Duration line: %s"", output)
+            idx = output.find(""Duration:"") + len(""Duration:"")
+            duration = int(convert_to_secs(*output[idx:].split("","", 1)[0].strip().split("":"")))
+            logger.debug(""duration: %s"", duration)
+        if output.startswith(""frame=""):
+            logger.debug(""frame line: %s"", output)
+            if not init_tqdm:
+                logger.debug(""Initializing tqdm"")
+                pbar = tqdm(desc=""Counting Video Frames"", total=duration, unit=""secs"")
+                init_tqdm = True
+            time_idx = output.find(""time="") + len(""time="")
+            frame_idx = output.find(""frame="") + len(""frame="")
+            frames = int(output[frame_idx:].strip().split("" "")[0].strip())
+            vid_time = int(convert_to_secs(*output[time_idx:].split("" "")[0].strip().split("":"")))
+            logger.debug(""frames: %s, vid_time: %s"", frames, vid_time)
+            prev_update = update
+            update = vid_time
+            pbar.update(update - prev_update)
+    if pbar is not None:
+        pbar.close()
+    return_code = process.poll()
+    logger.debug(""Return code: %s, frames: %s"", return_code, frames)
+    return frames","Count the number of frames in a video file
+
+    There is no guaranteed accurate way to get a count of video frames without iterating through
+    a video and decoding every frame.
+
+    :func:`count_frames` can return an accurate count (albeit fairly slowly) or a possibly less
+    accurate count, depending on the :attr:`fast` parameter. A progress bar is displayed.
+
+    Parameters
+    ----------
+    filename: str
+        Full path to the video to return the frame count from.
+    fast: bool, optional
+        Whether to count the frames without decoding them. This is significantly faster but
+        accuracy is not guaranteed. Default: ``False``.
+
+    Returns
+    -------
+    int:
+        The number of frames in the given video file.
+
+    Example
+    -------
+    >>> filename = ""/path/to/video.mp4""
+    >>> frame_count = count_frames(filename)"
+"def rotate(
+    document: Document,
+    angle: float,
+    layer: Union[int, List[int]],
+    radian: bool,
+    origin_coords: Union[Tuple[()], Tuple[float, float]],
+):
+    
+    
+
+    if not radian:
+        angle *= math.pi / 180.0
+
+    try:
+        origin, layer_ids, _ = _compute_origin(document, layer, origin_coords)
+    except ValueError:
+        return document
+
+    for vid in layer_ids:
+        lc = document[vid]
+        lc.translate(-origin[0], -origin[1])
+        lc.rotate(angle)
+        lc.translate(origin[0], origin[1])
+
+    return document","Rotate the geometries (clockwise positive).
+
+    The origin used is the bounding box center, unless the `--origin` option is used.
+
+    By default, act on all layers. If one or more layer IDs are provided with the `--layer`
+    option, only these layers will be affected. In this case, the bounding box is that of the
+    listed layers.","def rotate(
+    document: vp.Document,
+    angle: float,
+    layer: Union[int, List[int]],
+    origin_coords: Union[Tuple[()], Tuple[float, float]],
+):
+    
+    
+
+    try:
+        origin, layer_ids, _ = _compute_origin(document, layer, origin_coords)
+    except ValueError:
+        return document
+
+    for vid in layer_ids:
+        lc = document[vid]
+        lc.translate(-origin[0], -origin[1])
+        lc.rotate(angle * math.pi / 180.0)
+        lc.translate(origin[0], origin[1])
+
+    return document","Rotate the geometries (clockwise positive).
+
+    The origin used is the bounding box center, unless the `--origin` option is used.
+
+    ANGLE is in degrees by default, but alternative CSS unit may be provided.
+
+    By default, act on all layers. If one or more layer IDs are provided with the `--layer`
+    option, only these layers will be affected. In this case, the bounding box is that of the
+    listed layers."
+"def info(name=None, show_only_latest=True):
+    
+
+    
+    information = json.loads(urlopen(DATA_LIST_URL).read().decode(""utf-8""))
+
+    if name is not None:
+        corpora = information['corpora']
+        models = information['models']
+        if name in corpora:
+            return information['corpora'][name]
+        elif name in models:
+            return information['models'][name]
+        else:
+            raise ValueError(""Incorrect model/corpus name"")
+
+    if not show_only_latest:
+        return information
+
+    return {
+        ""corpora"": {name: data for (name, data) in information['corpora'].items() if data.get(""latest"", True)},
+        ""models"": {name: data for (name, data) in information['models'].items() if data.get(""latest"", True)}
+    }","Provide the information related to model/dataset.
+
+    Parameters
+    ----------
+    name : str, optional
+        Name of model/dataset.  If not set - shows all available data.
+    show_only_latest : bool, optional
+        If storage contains different versions for one data/model, this flag allow to hide outdated versions.
+        Affects only if `name` is None.
+
+    Returns
+    -------
+    dict
+        Detailed information about one or all models/datasets.
+        If name is specified, return full information about concrete dataset/model,
+        otherwise, return information about all available datasets/models.
+
+    Raises
+    ------
+    Exception
+        If name that has been passed is incorrect.
+
+    Examples
+    --------
+    >>> import gensim.downloader as api
+    >>> api.info(""text8"")  # retrieve information about text8 dataset
+    {u'checksum': u'68799af40b6bda07dfa47a32612e5364',
+     u'description': u'Cleaned small sample from wikipedia',
+     u'file_name': u'text8.gz',
+     u'parts': 1,
+     u'source': u'http://mattmahoney.net/dc/text8.zip'}
+    >>>
+    >>> api.info()  # retrieve information about all available datasets and models","def info(name=None, show_only_latest=True, name_only=False):
+    
+
+    
+    information = json.loads(urlopen(DATA_LIST_URL).read().decode(""utf-8""))
+
+    if name is not None:
+        corpora = information['corpora']
+        models = information['models']
+        if name in corpora:
+            return information['corpora'][name]
+        elif name in models:
+            return information['models'][name]
+        else:
+            raise ValueError(""Incorrect model/corpus name"")
+
+    if not show_only_latest:
+        return information
+
+    if name_only:
+        return {""corpora"": list(information['corpora'].keys()), ""models"": list(information['models'])}
+
+    return {
+        ""corpora"": {name: data for (name, data) in information['corpora'].items() if data.get(""latest"", True)},
+        ""models"": {name: data for (name, data) in information['models'].items() if data.get(""latest"", True)}
+    }","Provide the information related to model/dataset.
+
+    Parameters
+    ----------
+    name : str, optional
+        Name of model/dataset.  If not set - shows all available data.
+    show_only_latest : bool, optional
+        If storage contains different versions for one data/model, this flag allow to hide outdated versions.
+        Affects only if `name` is None.
+    name_only : bool, optional
+        If True, will return only the names of available models and corpora.
+
+    Returns
+    -------
+    dict
+        Detailed information about one or all models/datasets.
+        If name is specified, return full information about concrete dataset/model,
+        otherwise, return information about all available datasets/models.
+
+    Raises
+    ------
+    Exception
+        If name that has been passed is incorrect.
+
+    Examples
+    --------
+    >>> import gensim.downloader as api
+    >>> api.info(""text8"")  # retrieve information about text8 dataset
+    {u'checksum': u'68799af40b6bda07dfa47a32612e5364',
+     u'description': u'Cleaned small sample from wikipedia',
+     u'file_name': u'text8.gz',
+     u'parts': 1,
+     u'source': u'http://mattmahoney.net/dc/text8.zip'}
+    >>>
+    >>> api.info()  # retrieve information about all available datasets and models"
+"def lab2xyz(lab):
+    
+
+    
+
+    arr = _prepare_colorarray(lab).copy()
+
+    L, a, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+    y = (L + 16.) / 116.
+    x = (a / 500.) + y
+    z = y - (b / 200.)
+
+    out = np.dstack([x, y, z])
+
+    mask = out > 0.2068966
+    out[mask] = np.power(out[mask], 3.)
+    out[~mask] = (out[~mask] - 16.0 / 116.) / 7.787
+
+    # rescale Observer= 2 deg, Illuminant= D65
+    out *= lab_ref_white
+    return out","CIE-LAB to XYZcolor space conversion.
+
+    Parameters
+    ----------
+    lab : array_like
+        The image in lab format, in a 3-D array of shape ``(.., .., 3)``.
+
+    Returns
+    -------
+    out : ndarray
+        The image in XYZ format, in a 3-D array of shape ``(.., .., 3)``.
+
+    Raises
+    ------
+    ValueError
+        If `lab` is not a 3-D array of shape ``(.., .., 3)``.
+
+    Notes
+    -----
+    Observer = 2A, Illuminant = D65
+    CIE XYZ tristimulus values x_ref = 95.047, y_ref = 100., z_ref = 108.883
+
+    References
+    ----------
+    .. [1] http://www.easyrgb.com/index.php?X=MATH&H=07#text7
+    .. [2] http://en.wikipedia.org/wiki/Lab_color_space","def lab2xyz(lab, illuminant=""D65"", observer=2):
+    
+
+    
+
+    arr = _prepare_colorarray(lab).copy()
+
+    L, a, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+    y = (L + 16.) / 116.
+    x = (a / 500.) + y
+    z = y - (b / 200.)
+
+    out = np.dstack([x, y, z])
+
+    mask = out > 0.2068966
+    out[mask] = np.power(out[mask], 3.)
+    out[~mask] = (out[~mask] - 16.0 / 116.) / 7.787
+
+    # rescale to the reference white (illuminant)
+    xyz_ref_white = get_xyz_coords(illuminant, observer)
+    out *= xyz_ref_white
+    return out","CIE-LAB to XYZcolor space conversion.
+
+    Parameters
+    ----------
+    lab : array_like
+        The image in lab format, in a 3-D array of shape ``(.., .., 3)``.
+    illuminant : {'A', 'D50', 'D55', 'D65', 'D75', 'E'}, optional
+        The name of the illuminant (the function is NOT case sensitive).
+    observer : int, optional
+        The aperture angle of the observer.
+
+    Returns
+    -------
+    out : ndarray
+        The image in XYZ format, in a 3-D array of shape ``(.., .., 3)``.
+
+    Raises
+    ------
+    ValueError
+        If `lab` is not a 3-D array of shape ``(.., .., 3)``.
+    ValueError
+        If either the illuminant or the observer angle are not supported or
+        unknown.
+
+
+    Notes
+    -----
+    By default Observer= 2A, Illuminant= D65. CIE XYZ tristimulus values x_ref
+    = 95.047, y_ref = 100., z_ref = 108.883. See function 'get_xyz_coords' for
+    a list of supported illuminants.
+
+    References
+    ----------
+    .. [1] http://www.easyrgb.com/index.php?X=MATH&H=07#text7
+    .. [2] http://en.wikipedia.org/wiki/Lab_color_space"
+"def overlay(self, seg, position=0, loop=False, times=None):
+        
+        
+        
+
+        if loop:
+            # match loop=True's behavior with new times (count) mechinism.
+            times = -1
+        elif times is None:
+            # no times specified, just once through
+            times = 1
+        elif times == 0:
+            # it's a no-op, make a copy since we never mutate
+            return self._spawn(self._data)
+
+        output = StringIO()
+
+        seg1, seg2 = AudioSegment._sync(self, seg)
+        sample_width = seg1.sample_width
+        spawn = seg1._spawn
+
+        output.write(seg1[:position]._data)
+
+        # drop down to the raw data
+        seg1 = seg1[position:]._data
+        seg2 = seg2._data
+        pos = 0
+        seg1_len = len(seg1)
+        seg2_len = len(seg2)
+        while times:
+            remaining = max(0, seg1_len - pos)
+            if seg2_len >= remaining:
+                seg2 = seg2[:remaining]
+                seg2_len = remaining
+                # we've hit the end, we're done looping (if we were) and this
+                # is our last go-around
+                times = 1
+
+            output.write(audioop.add(seg1[pos:pos + seg2_len], seg2,
+                                     sample_width))
+            pos += seg2_len
+
+            # dec times to break our while loop (eventually)
+            times -= 1
+
+        output.write(seg1[pos:])
+
+        return spawn(data=output)","Overlay the provided segment on to this segment starting at the
+        specificed position and using the specfied looping beahvior.
+
+        seg (AudioSegment):
+            The audio segment to overlay on to this one.
+
+        position (optional int):
+            The position to start overlaying the provided segment in to this
+            one.
+
+        loop (optional bool):
+            Loop seg as many times as necessary to match this segment's length.
+            Overrides loops param.
+
+        times (optional int):
+            Loop seg the specified number of times or until it matches this
+            segment's length. 1 means once, 2 means twice, ... 0 would make the
+            call a no-op","def overlay(self, seg, position=0, loop=False, times=None, gain_during_overlay=None):
+        
+        
+        
+
+        if loop:
+            # match loop=True's behavior with new times (count) mechinism.
+            times = -1
+        elif times is None:
+            # no times specified, just once through
+            times = 1
+        elif times == 0:
+            # it's a no-op, make a copy since we never mutate
+            return self._spawn(self._data)
+
+        output = StringIO()
+
+        seg1, seg2 = AudioSegment._sync(self, seg)
+        sample_width = seg1.sample_width
+        spawn = seg1._spawn
+
+        output.write(seg1[:position]._data)
+
+        # drop down to the raw data
+        seg1 = seg1[position:]._data
+        seg2 = seg2._data
+        pos = 0
+        seg1_len = len(seg1)
+        seg2_len = len(seg2)
+        while times:
+            remaining = max(0, seg1_len - pos)
+            if seg2_len >= remaining:
+                seg2 = seg2[:remaining]
+                seg2_len = remaining
+                # we've hit the end, we're done looping (if we were) and this
+                # is our last go-around
+                times = 1
+
+            if gain_during_overlay:
+                seg1_overlaid = seg1[pos:pos + seg2_len]
+                seg1_adjusted_gain = audioop.mul(seg1_overlaid, self.sample_width,
+                                               db_to_float(float(gain_during_overlay)))
+                output.write(audioop.add(seg1_adjusted_gain, seg2, sample_width))
+            else:
+                output.write(audioop.add(seg1[pos:pos + seg2_len], seg2,
+                                     sample_width))
+            pos += seg2_len
+
+            # dec times to break our while loop (eventually)
+            times -= 1
+
+        output.write(seg1[pos:])
+
+        return spawn(data=output)","Overlay the provided segment on to this segment starting at the
+        specificed position and using the specfied looping beahvior.
+
+        seg (AudioSegment):
+            The audio segment to overlay on to this one.
+
+        position (optional int):
+            The position to start overlaying the provided segment in to this
+            one.
+
+        loop (optional bool):
+            Loop seg as many times as necessary to match this segment's length.
+            Overrides loops param.
+
+        times (optional int):
+            Loop seg the specified number of times or until it matches this
+            segment's length. 1 means once, 2 means twice, ... 0 would make the
+            call a no-op
+        gain_during_overlay (optional int):
+            Changes this segment's volume by the specified amount during the
+            duration of time that seg is overlaid on top of it. When negative,
+            this has the effect of 'ducking' the audio under the overlay."
+"def patch_vary_headers(response, newheaders):
+    
+    
+    
+    # Note that we need to keep the original order intact, because cache
+    # implementations may rely on the order of the Vary contents in, say,
+    # computing an MD5 hash.
+    if response.has_header('Vary'):
+        vary_headers = cc_delim_re.split(response['Vary'])
+    else:
+        vary_headers = []
+    # Use .lower() here so we treat headers as case-insensitive.
+    existing_headers = {header.lower() for header in vary_headers}
+    additional_headers = [newheader for newheader in newheaders
+                          if newheader.lower() not in existing_headers]
+    response['Vary'] = ', '.join(vary_headers + additional_headers)","Add (or update) the ""Vary"" header in the given HttpResponse object.
+    newheaders is a list of header names that should be in ""Vary"". Existing
+    headers in ""Vary"" aren't removed.","def patch_vary_headers(response, newheaders):
+    
+    
+    
+    # Note that we need to keep the original order intact, because cache
+    # implementations may rely on the order of the Vary contents in, say,
+    # computing an MD5 hash.
+    if response.has_header('Vary'):
+        vary_headers = cc_delim_re.split(response['Vary'])
+    else:
+        vary_headers = []
+    # Use .lower() here so we treat headers as case-insensitive.
+    existing_headers = {header.lower() for header in vary_headers}
+    additional_headers = [newheader for newheader in newheaders
+                          if newheader.lower() not in existing_headers]
+    vary_headers += additional_headers
+    if '*' in vary_headers:
+        response['Vary'] = '*'
+    else:
+        response['Vary'] = ', '.join(vary_headers)","Add (or update) the ""Vary"" header in the given HttpResponse object.
+    newheaders is a list of header names that should be in ""Vary"". If headers
+    contains an asterisk, then ""Vary"" header will consist of a single asterisk
+    '*'. Otherwise, existing headers in ""Vary"" aren't removed."
+"def rotate(image, angle, resize=False, order=1, mode='constant', cval=0.):
+    
+
+    
+
+    rows, cols = image.shape[0], image.shape[1]
+
+    # rotation around center
+    translation = np.array((cols, rows)) / 2. - 0.5
+    tform1 = SimilarityTransform(translation=-translation)
+    tform2 = SimilarityTransform(rotation=np.deg2rad(angle))
+    tform3 = SimilarityTransform(translation=translation)
+    tform = tform1 + tform2 + tform3
+
+    output_shape = None
+    if resize:
+        # determine shape of output image
+        corners = np.array([[1, 1], [1, rows], [cols, rows], [cols, 1]])
+        corners = tform(corners - 1)
+        minc = corners[:, 0].min()
+        minr = corners[:, 1].min()
+        maxc = corners[:, 0].max()
+        maxr = corners[:, 1].max()
+        out_rows = maxr - minr + 1
+        out_cols = maxc - minc + 1
+        output_shape = np.ceil((out_rows, out_cols))
+
+        # fit output image in new shape
+        translation = ((cols - out_cols) / 2., (rows - out_rows) / 2.)
+        tform4 = SimilarityTransform(translation=translation)
+        tform = tform4 + tform
+
+    return warp(image, tform, output_shape=output_shape, order=order,
+                mode=mode, cval=cval)","Rotate image by a certain angle around its center.
+
+    Parameters
+    ----------
+    image : ndarray
+        Input image.
+    angle : float
+        Rotation angle in degrees in counter-clockwise direction.
+    resize : bool, optional
+        Determine whether the shape of the output image will be automatically
+        calculated, so the complete rotated image exactly fits. Default is
+        False.
+
+    Returns
+    -------
+    rotated : ndarray
+        Rotated version of the input.
+
+    Other parameters
+    ----------------
+    order : int, optional
+        The order of the spline interpolation, default is 1. The order has to
+        be in the range 0-5. See `skimage.transform.warp` for detail.
+    mode : string, optional
+        Points outside the boundaries of the input are filled according
+        to the given mode ('constant', 'nearest', 'reflect' or 'wrap').
+    cval : float, optional
+        Used in conjunction with mode 'constant', the value outside
+        the image boundaries.
+
+    Examples
+    --------
+    >>> from skimage import data
+    >>> from skimage.transform import rotate
+    >>> image = data.camera()
+    >>> rotate(image, 2).shape
+    (512, 512)
+    >>> rotate(image, 2, resize=True).shape
+    (530, 530)
+    >>> rotate(image, 90, resize=True).shape
+    (512, 512)","def rotate(image, angle, resize=False, order=1, mode='constant', cval=0.,
+           center=None):
+    
+
+    
+
+    rows, cols = image.shape[0], image.shape[1]
+
+    # rotation around center
+    if center is None:
+        center = np.array((cols, rows)) / 2. - 0.5
+    else:
+        center = np.asarray(center)
+    tform1 = SimilarityTransform(translation=-center)
+    tform2 = SimilarityTransform(rotation=np.deg2rad(angle))
+    tform3 = SimilarityTransform(translation=center)
+    tform = tform1 + tform2 + tform3
+
+    output_shape = None
+    if resize:
+        # determine shape of output image
+        corners = np.array([[1, 1], [1, rows], [cols, rows], [cols, 1]])
+        corners = tform(corners - 1)
+        minc = corners[:, 0].min()
+        minr = corners[:, 1].min()
+        maxc = corners[:, 0].max()
+        maxr = corners[:, 1].max()
+        out_rows = maxr - minr + 1
+        out_cols = maxc - minc + 1
+        output_shape = np.ceil((out_rows, out_cols))
+
+        # fit output image in new shape
+        translation = ((cols - out_cols) / 2., (rows - out_rows) / 2.)
+        tform4 = SimilarityTransform(translation=translation)
+        tform = tform4 + tform
+
+    return warp(image, tform, output_shape=output_shape, order=order,
+                mode=mode, cval=cval)","Rotate image by a certain angle around its center.
+
+    Parameters
+    ----------
+    image : ndarray
+        Input image.
+    angle : float
+        Rotation angle in degrees in counter-clockwise direction.
+    resize : bool, optional
+        Determine whether the shape of the output image will be automatically
+        calculated, so the complete rotated image exactly fits. Default is
+        False.
+
+    Returns
+    -------
+    rotated : ndarray
+        Rotated version of the input.
+
+    Other parameters
+    ----------------
+    order : int, optional
+        The order of the spline interpolation, default is 1. The order has to
+        be in the range 0-5. See `skimage.transform.warp` for detail.
+    mode : string, optional
+        Points outside the boundaries of the input are filled according
+        to the given mode ('constant', 'nearest', 'reflect' or 'wrap').
+    cval : float, optional
+        Used in conjunction with mode 'constant', the value outside
+        the image boundaries.
+    center : iterable of length 2
+        The rotation center. If ``center=None``, the image is rotated around
+        its center, i.e. ``center=(rows / 2 - 0.5, cols / 2 - 0.5)``.
+
+    Examples
+    --------
+    >>> from skimage import data
+    >>> from skimage.transform import rotate
+    >>> image = data.camera()
+    >>> rotate(image, 2).shape
+    (512, 512)
+    >>> rotate(image, 2, resize=True).shape
+    (530, 530)
+    >>> rotate(image, 90, resize=True).shape
+    (512, 512)"
+"def run(self, blocking=True):
+        
+
+        
+        # localize variable access to minimize overhead
+        # and to improve thread safety
+        with self._lock:
+            q = self._queue
+            delayfunc = self.delayfunc
+            timefunc = self.timefunc
+            pop = heapq.heappop
+            while q:
+                time, priority, action, argument, kwargs = checked_event = q[0]
+                now = timefunc()
+                if now < time:
+                    if not blocking:
+                        return
+                    delayfunc(time - now)
+                else:
+                    event = pop(q)
+                    # Verify that the event was not removed or altered
+                    # by another thread after we last looked at q[0].
+                    if event is checked_event:
+                        action(*argument, **kwargs)
+                        delayfunc(0)   # Let other threads run
+                    else:
+                        heapq.heappush(q, event)","Execute events until the queue is empty.
+        If blocking is False executes the scheduled events due to
+        expire soonest (if any) and then return.
+
+        When there is a positive delay until the first event, the
+        delay function is called and the event is left in the queue;
+        otherwise, the event is removed from the queue and executed
+        (its action function is called, passing it the argument).  If
+        the delay function returns prematurely, it is simply
+        restarted.
+
+        It is legal for both the delay function and the action
+        function to modify the queue or to raise an exception;
+        exceptions are not caught but the scheduler's state remains
+        well-defined so run() may be called again.
+
+        A questionable hack is added to allow other threads to run:
+        just after an event is executed, a delay of 0 is executed, to
+        avoid monopolizing the CPU when other threads are also
+        runnable.","def run(self, blocking=True):
+        
+
+        
+        # localize variable access to minimize overhead
+        # and to improve thread safety
+        with self._lock:
+            q = self._queue
+            delayfunc = self.delayfunc
+            timefunc = self.timefunc
+            pop = heapq.heappop
+            while q:
+                time, priority, action, argument, kwargs = checked_event = q[0]
+                now = timefunc()
+                if now < time:
+                    if not blocking:
+                        return time - now
+                    delayfunc(time - now)
+                else:
+                    event = pop(q)
+                    # Verify that the event was not removed or altered
+                    # by another thread after we last looked at q[0].
+                    if event is checked_event:
+                        action(*argument, **kwargs)
+                        delayfunc(0)   # Let other threads run
+                    else:
+                        heapq.heappush(q, event)","Execute events until the queue is empty.
+        If blocking is False executes the scheduled events due to
+        expire soonest (if any) and then return the deadline of the
+        next scheduled call in the scheduler.
+
+        When there is a positive delay until the first event, the
+        delay function is called and the event is left in the queue;
+        otherwise, the event is removed from the queue and executed
+        (its action function is called, passing it the argument).  If
+        the delay function returns prematurely, it is simply
+        restarted.
+
+        It is legal for both the delay function and the action
+        function to modify the queue or to raise an exception;
+        exceptions are not caught but the scheduler's state remains
+        well-defined so run() may be called again.
+
+        A questionable hack is added to allow other threads to run:
+        just after an event is executed, a delay of 0 is executed, to
+        avoid monopolizing the CPU when other threads are also
+        runnable."
+"def move(src, dst):
+    
+
+    
+    real_dst = dst
+    if os.path.isdir(dst):
+        if _samefile(src, dst):
+            # We might be on a case insensitive filesystem,
+            # perform the rename anyway.
+            os.rename(src, dst)
+            return
+
+        real_dst = os.path.join(dst, _basename(src))
+        if os.path.exists(real_dst):
+            raise Error(""Destination path '%s' already exists"" % real_dst)
+    try:
+        os.rename(src, real_dst)
+    except OSError:
+        if os.path.islink(src):
+            linkto = os.readlink(src)
+            os.symlink(linkto, real_dst)
+            os.unlink(src)
+        elif os.path.isdir(src):
+            if _destinsrc(src, dst):
+                raise Error(""Cannot move a directory '%s' into itself '%s'."" % (src, dst))
+            copytree(src, real_dst, symlinks=True)
+            rmtree(src)
+        else:
+            copy2(src, real_dst)
+            os.unlink(src)
+    return real_dst","Recursively move a file or directory to another location. This is
+    similar to the Unix ""mv"" command. Return the file or directory's
+    destination.
+
+    If the destination is a directory or a symlink to a directory, the source
+    is moved inside the directory. The destination path must not already
+    exist.
+
+    If the destination already exists but is not a directory, it may be
+    overwritten depending on os.rename() semantics.
+
+    If the destination is on our current filesystem, then rename() is used.
+    Otherwise, src is copied to the destination and then removed. Symlinks are
+    recreated under the new name if os.rename() fails because of cross
+    filesystem renames.
+
+    A lot more could be done here...  A look at a mv.c shows a lot of
+    the issues this implementation glosses over.","def move(src, dst, copy_function=copy2):
+    
+
+    
+    real_dst = dst
+    if os.path.isdir(dst):
+        if _samefile(src, dst):
+            # We might be on a case insensitive filesystem,
+            # perform the rename anyway.
+            os.rename(src, dst)
+            return
+
+        real_dst = os.path.join(dst, _basename(src))
+        if os.path.exists(real_dst):
+            raise Error(""Destination path '%s' already exists"" % real_dst)
+    try:
+        os.rename(src, real_dst)
+    except OSError:
+        if os.path.islink(src):
+            linkto = os.readlink(src)
+            os.symlink(linkto, real_dst)
+            os.unlink(src)
+        elif os.path.isdir(src):
+            if _destinsrc(src, dst):
+                raise Error(""Cannot move a directory '%s' into itself""
+                            "" '%s'."" % (src, dst))
+            copytree(src, real_dst, copy_function=copy_function,
+                     symlinks=True)
+            rmtree(src)
+        else:
+            copy_function(src, real_dst)
+            os.unlink(src)
+    return real_dst","Recursively move a file or directory to another location. This is
+    similar to the Unix ""mv"" command. Return the file or directory's
+    destination.
+
+    If the destination is a directory or a symlink to a directory, the source
+    is moved inside the directory. The destination path must not already
+    exist.
+
+    If the destination already exists but is not a directory, it may be
+    overwritten depending on os.rename() semantics.
+
+    If the destination is on our current filesystem, then rename() is used.
+    Otherwise, src is copied to the destination and then removed. Symlinks are
+    recreated under the new name if os.rename() fails because of cross
+    filesystem renames.
+
+    The optional `copy_function` argument is a callable that will be used
+    to copy the source or it will be delegated to `copytree`.
+    By default, copy2() is used, but any function that supports the same
+    signature (like copy()) can be used.
+
+    A lot more could be done here...  A look at a mv.c shows a lot of
+    the issues this implementation glosses over."
+"def iri_to_uri(iri):
+    
+    
+    
+    # The list of safe characters here is constructed from the ""reserved"" and
+    # ""unreserved"" characters specified in sections 2.2 and 2.3 of RFC 3986:
+    #     reserved    = gen-delims / sub-delims
+    #     gen-delims  = "":"" / ""/"" / ""?"" / ""#"" / ""["" / ""]"" / ""@""
+    #     sub-delims  = ""!"" / ""$"" / ""&"" / ""'"" / ""("" / "")""
+    #                   / ""*"" / ""+"" / "","" / "";"" / ""=""
+    #     unreserved  = ALPHA / DIGIT / ""-"" / ""."" / ""_"" / ""~""
+    # Of the unreserved characters, urllib.quote already considers all but
+    # the ~ safe.
+    # The % character is also added to the list of safe characters here, as the
+    # end of section 3.1 of RFC 3987 specifically mentions that % must not be
+    # converted.
+    if iri is None:
+        return iri
+    return quote(force_bytes(iri), safe=b""/#%[]=:;$&()+,!?*@'~"")","Convert an Internationalized Resource Identifier (IRI) portion to a URI
+    portion that is suitable for inclusion in a URL.
+
+    This is the algorithm from section 3.1 of RFC 3987.  However, since we are
+    assuming input is either UTF-8 or unicode already, we can simplify things a
+    little from the full method.
+
+    Takes an IRI in UTF-8 bytes (e.g. '/I \xe2\x99\xa5 Django/') or unicode
+    (e.g. '/I ♥ Django/') and returns ASCII bytes containing the encoded result
+    (e.g. '/I%20%E2%99%A5%20Django/').","def iri_to_uri(iri):
+    
+    
+    
+    # The list of safe characters here is constructed from the ""reserved"" and
+    # ""unreserved"" characters specified in sections 2.2 and 2.3 of RFC 3986:
+    #     reserved    = gen-delims / sub-delims
+    #     gen-delims  = "":"" / ""/"" / ""?"" / ""#"" / ""["" / ""]"" / ""@""
+    #     sub-delims  = ""!"" / ""$"" / ""&"" / ""'"" / ""("" / "")""
+    #                   / ""*"" / ""+"" / "","" / "";"" / ""=""
+    #     unreserved  = ALPHA / DIGIT / ""-"" / ""."" / ""_"" / ""~""
+    # Of the unreserved characters, urllib.quote already considers all but
+    # the ~ safe.
+    # The % character is also added to the list of safe characters here, as the
+    # end of section 3.1 of RFC 3987 specifically mentions that % must not be
+    # converted.
+    if iri is None:
+        return iri
+    elif isinstance(iri, Promise):
+        iri = str(iri)
+    return quote(iri, safe=""/#%[]=:;$&()+,!?*@'~"")","Convert an Internationalized Resource Identifier (IRI) portion to a URI
+    portion that is suitable for inclusion in a URL.
+
+    This is the algorithm from section 3.1 of RFC 3987, slightly simplified
+    since the input is assumed to be a string rather than an arbitrary byte
+    stream.
+
+    Take an IRI (string or UTF-8 bytes, e.g. '/I ♥ Django/' or
+    b'/I \xe2\x99\xa5 Django/') and return a string containing the encoded
+    result with ASCII chars only (e.g. '/I%20%E2%99%A5%20Django/')."
+"def urlencode(query, doseq=False, safe='', encoding=None, errors=None):
+    
+    
+
+    if hasattr(query, ""items""):
+        query = query.items()
+    else:
+        # It's a bother at times that strings and string-like objects are
+        # sequences.
+        try:
+            # non-sequence items should not work with len()
+            # non-empty strings will fail this
+            if len(query) and not isinstance(query[0], tuple):
+                raise TypeError
+            # Zero-length sequences of all types will get here and succeed,
+            # but that's a minor nit.  Since the original implementation
+            # allowed empty dicts that type of behavior probably should be
+            # preserved for consistency
+        except TypeError:
+            ty, va, tb = sys.exc_info()
+            raise TypeError(""not a valid non-string sequence ""
+                            ""or mapping object"").with_traceback(tb)
+
+    l = []
+    if not doseq:
+        for k, v in query:
+            if isinstance(k, bytes):
+                k = quote_plus(k, safe)
+            else:
+                k = quote_plus(str(k), safe, encoding, errors)
+
+            if isinstance(v, bytes):
+                v = quote_plus(v, safe)
+            else:
+                v = quote_plus(str(v), safe, encoding, errors)
+            l.append(k + '=' + v)
+    else:
+        for k, v in query:
+            if isinstance(k, bytes):
+                k = quote_plus(k, safe)
+            else:
+                k = quote_plus(str(k), safe, encoding, errors)
+
+            if isinstance(v, bytes):
+                v = quote_plus(v, safe)
+                l.append(k + '=' + v)
+            elif isinstance(v, str):
+                v = quote_plus(v, safe, encoding, errors)
+                l.append(k + '=' + v)
+            else:
+                try:
+                    # Is this a sufficient test for sequence-ness?
+                    x = len(v)
+                except TypeError:
+                    # not a sequence
+                    v = quote_plus(str(v), safe, encoding, errors)
+                    l.append(k + '=' + v)
+                else:
+                    # loop over the sequence
+                    for elt in v:
+                        if isinstance(elt, bytes):
+                            elt = quote_plus(elt, safe)
+                        else:
+                            elt = quote_plus(str(elt), safe, encoding, errors)
+                        l.append(k + '=' + elt)
+    return '&'.join(l)","Encode a dict or sequence of two-element tuples into a URL query string.
+
+    If any values in the query arg are sequences and doseq is true, each
+    sequence element is converted to a separate parameter.
+
+    If the query arg is a sequence of two-element tuples, the order of the
+    parameters in the output will match the order of parameters in the
+    input.
+
+    The components of a query arg may each be either a string or a bytes type.
+
+    The safe, encoding, and errors parameters are passed down to quote_plus()
+    (encoding and errors only if a component is a str).","def urlencode(query, doseq=False, safe='', encoding=None, errors=None,
+              quote_via=quote_plus):
+    
+    
+
+    if hasattr(query, ""items""):
+        query = query.items()
+    else:
+        # It's a bother at times that strings and string-like objects are
+        # sequences.
+        try:
+            # non-sequence items should not work with len()
+            # non-empty strings will fail this
+            if len(query) and not isinstance(query[0], tuple):
+                raise TypeError
+            # Zero-length sequences of all types will get here and succeed,
+            # but that's a minor nit.  Since the original implementation
+            # allowed empty dicts that type of behavior probably should be
+            # preserved for consistency
+        except TypeError:
+            ty, va, tb = sys.exc_info()
+            raise TypeError(""not a valid non-string sequence ""
+                            ""or mapping object"").with_traceback(tb)
+
+    l = []
+    if not doseq:
+        for k, v in query:
+            if isinstance(k, bytes):
+                k = quote_via(k, safe)
+            else:
+                k = quote_via(str(k), safe, encoding, errors)
+
+            if isinstance(v, bytes):
+                v = quote_via(v, safe)
+            else:
+                v = quote_via(str(v), safe, encoding, errors)
+            l.append(k + '=' + v)
+    else:
+        for k, v in query:
+            if isinstance(k, bytes):
+                k = quote_via(k, safe)
+            else:
+                k = quote_via(str(k), safe, encoding, errors)
+
+            if isinstance(v, bytes):
+                v = quote_via(v, safe)
+                l.append(k + '=' + v)
+            elif isinstance(v, str):
+                v = quote_via(v, safe, encoding, errors)
+                l.append(k + '=' + v)
+            else:
+                try:
+                    # Is this a sufficient test for sequence-ness?
+                    x = len(v)
+                except TypeError:
+                    # not a sequence
+                    v = quote_via(str(v), safe, encoding, errors)
+                    l.append(k + '=' + v)
+                else:
+                    # loop over the sequence
+                    for elt in v:
+                        if isinstance(elt, bytes):
+                            elt = quote_via(elt, safe)
+                        else:
+                            elt = quote_via(str(elt), safe, encoding, errors)
+                        l.append(k + '=' + elt)
+    return '&'.join(l)","Encode a dict or sequence of two-element tuples into a URL query string.
+
+    If any values in the query arg are sequences and doseq is true, each
+    sequence element is converted to a separate parameter.
+
+    If the query arg is a sequence of two-element tuples, the order of the
+    parameters in the output will match the order of parameters in the
+    input.
+
+    The components of a query arg may each be either a string or a bytes type.
+
+    The safe, encoding, and errors parameters are passed down to the function
+    specified by quote_via (encoding and errors only if a component is a str)."
