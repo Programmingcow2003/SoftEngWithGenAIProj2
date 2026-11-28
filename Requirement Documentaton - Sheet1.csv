@@ -1,0 +1,6 @@
+Func Name,Requirement 1,Requirement 2,Requirement 3,Requirement 4
+patch_vary_headers,Existing headers in vary should not be removed,Headers should be treated as case insensitive,New header names must be added to Vary header when not already present,Keep original order intact of Vary header names
+count_frames,Make sure video path is a string,"Maintain a debug logger with infromation with duration, frameline, initalizing tqdm, and frames/vid_time",Function must use FFmpeg to count frames in video stream,Close the progress bar if created and log FFmpeg status before returning final frame count
+iri_to_uri,Return None for a None input,Maintain the list of safe characters maintained from sections 2.2 and 2.3 of RFC 3986 and RFC 3987 when converting IRI to URL,Accepts Unicode text or UTF-8 bytes,
+urlencode,Maintain the order or pairs in a sequence of two-element tuples,Maintain seperatness of key/value pairs when doseq = True,"Accepts byte and string components and forwards safe, encoding and errors to quoting operations",Reject invald outputs that are not mappings or valid sequences of key/value pairs by raising a typerror
+lab2xyz,"Requires lab to be a 3-D array of shape (.., .., 3)",Produce a XYZ image retaining input dimensions,Reject invalid shapes through preparation handler,Use D65 illuminant and 2A observer when scaling as a default
